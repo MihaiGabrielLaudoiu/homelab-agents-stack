@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the agents audit every Sunday at 12:07
+
+[Timer]
+OnCalendar=Sun *-*-* 12:07:00
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

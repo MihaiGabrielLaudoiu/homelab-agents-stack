@@ -1,0 +1,695 @@
+name: agents
+
+services:
+# Los dashboards y scripts del host pueden avisar por Telegram a través de este
+# servicio: POST http://control-api:8766/jobs  {"kind": "notify", "args": {"text": "..."}}
+
+  secretary:
+    build:
+      context: .
+      dockerfile: services/bot/Dockerfile
+    image: agents-bot:latest
+    container_name: agents-secretary
+    expose:
+      - "8770"
+    init: true
+    user: "1000:1000"
+    env_file: .env
+    environment:
+      AGENT_ROLE: secretary
+      PEER_ROLE: secretary
+      PEER_PORT: "8770"
+    volumes:
+      - ./data:/data
+      - ./data/ssh:/secrets:ro
+      - ./data/workspaces:/workspaces
+    networks:
+      - agents_net
+      - docker_app_network
+      - browser_net
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    command: ["python", "-m", "services.bot.main"]
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  finance:
+    build:
+      context: .
+      dockerfile: services/bot/Dockerfile
+    image: agents-bot:latest
+    container_name: agents-finance
+    expose:
+      - "8771"
+    init: true
+    user: "1000:1000"
+    env_file: .env
+    environment:
+      AGENT_ROLE: finance
+      PEER_ROLE: finance
+      PEER_PORT: "8771"
+    volumes:
+      - ./data:/data
+    networks:
+      - agents_net
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    profiles: ["finance"]
+    command: ["python", "-m", "services.bot.main"]
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  sysadmin:
+    build:
+      context: .
+      dockerfile: services/bot/Dockerfile
+    image: agents-bot:latest
+    container_name: agents-sysadmin
+    expose:
+      - "8772"
+    init: true
+    user: "1000:1000"
+    env_file: .env
+    environment:
+      AGENT_ROLE: sysadmin
+      PEER_ROLE: sysadmin
+      PEER_PORT: "8772"
+      HOST_ROOT: /host
+    volumes:
+      - ./data:/data
+      - ./data/ssh:/secrets:ro
+      - /:/host:ro
+    networks:
+      - agents_net
+      - docker_app_network
+      - browser_net
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    profiles: ["sysadmin"]
+    command: ["python", "-m", "services.bot.main"]
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  watchdog:
+    build:
+      context: .
+      dockerfile: services/bot/Dockerfile
+    image: agents-bot:latest
+    container_name: agents-watchdog
+    init: true
+    user: "1000:1000"
+    env_file: .env
+    volumes:
+      - ./data:/data
+      - /:/host:ro
+    networks:
+      - agents_net
+      - docker_app_network
+    profiles: ["jobs"]
+    restart: "no"
+    mem_limit: 256m
+    cpus: 0.5
+    command: ["python", "-m", "services.watchdog.run"]
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  heartbeat:
+    build:
+      context: .
+      dockerfile: services/bot/Dockerfile
+    image: agents-bot:latest
+    container_name: agents-heartbeat
+    init: true
+    user: "1000:1000"
+    env_file: .env
+    volumes:
+      - ./data:/data
+      - /:/host:ro
+    networks:
+      - agents_net
+      - docker_app_network
+    profiles: ["jobs"]
+    restart: "no"
+    mem_limit: 256m
+    cpus: 0.5
+    command: ["python", "-m", "agentcore.heartbeat"]
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  firefly-db:
+    image: mariadb:10.11
+    container_name: firefly-db
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${FIREFLY_DB_ROOT_PASSWORD}
+      MARIADB_DATABASE: firefly
+      MARIADB_USER: firefly
+      MARIADB_PASSWORD: ${FIREFLY_DB_PASSWORD}
+    volumes:
+      - ./data/firefly-db:/var/lib/mysql
+    networks:
+      - firefly_net
+    mem_limit: 512m
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  firefly:
+    image: fireflyiii/core:latest
+    container_name: firefly
+    restart: unless-stopped
+    depends_on:
+      - firefly-db
+    environment:
+      APP_KEY: ${FIREFLY_APP_KEY}
+      APP_URL: ${FIREFLY_APP_URL}
+      DB_CONNECTION: mysql
+      DB_HOST: firefly-db
+      DB_PORT: 3306
+      DB_DATABASE: firefly
+      DB_USERNAME: firefly
+      DB_PASSWORD: ${FIREFLY_DB_PASSWORD}
+      TRUSTED_PROXIES: "**"
+      APP_ENV: production
+      AUTO_RUN_MIGRATIONS: "true"
+      VANITY_URL: ${FIREFLY_APP_URL}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data/firefly-upload:/var/www/html/storage/upload
+    networks:
+      - firefly_net
+      - agents_net
+    mem_limit: 512m
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  firefly-importer:
+    image: fireflyiii/data-importer:latest
+    container_name: firefly-importer
+    restart: unless-stopped
+    depends_on:
+      - firefly
+    environment:
+      FIREFLY_III_URL: ${FIREFLY_APP_URL}
+      APP_URL: ${FIREFLY_IMPORTER_URL}
+      TRUSTED_PROXIES: "**"
+      ENABLE_BANKING_APP_ID: ${ENABLE_BANKING_APP_ID:-}
+      ENABLE_BANKING_PRIVATE_KEY: /run/secrets/eb_firefly.pem
+      VANITY_URL: ${FIREFLY_APP_URL}
+      FIREFLY_III_ACCESS_TOKEN: ${FIREFLY_IMPORTER_TOKEN}
+      IMPORT_DIR_ALLOWLIST: /import-auto
+    volumes:
+      - ${EB_PRIVATE_KEY_PATH:-./secrets/eb_private.pem}:/run/secrets/eb_firefly.pem:ro
+      - firefly_importer_jobs:/var/www/html/storage/import-jobs
+      - firefly_importer_logs:/var/www/html/storage/logs
+      - ./data/importer-auto:/import-auto:ro
+    ports:
+      - "127.0.0.1:8081:8080"
+    networks:
+      - firefly_net
+      - agents_net
+    mem_limit: 256m
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  chromium:
+    image: lscr.io/linuxserver/chromium:latest
+    container_name: agents-chromium
+    restart: unless-stopped
+    environment:
+      CUSTOM_USER: ${BROWSER_USER}
+      PASSWORD: ${BROWSER_PASSWORD}
+      PIXELFLUX_WAYLAND: "true"
+      TZ: ${TZ}
+      CHROME_CLI: "--remote-debugging-port=9222 --remote-debugging-address=0.0.0.0 --user-data-dir=/config/remote-profile"
+    ports:
+      - "127.0.0.1:13001:3000"
+      - "127.0.0.1:13002:3001"
+    volumes:
+      - ./data/chromium:/config
+    shm_size: 1g
+    networks:
+      - browser_net
+    mem_limit: 2g
+    cpus: 1.5
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  browser:
+    build:
+      context: ./deploy/browser
+    image: agents-browser:latest
+    container_name: agents-browser
+    restart: unless-stopped
+    environment:
+      VNC_PASSWORD: ${NOVNC_PASSWORD}
+      TZ: ${TZ}
+    ports:
+      - "127.0.0.1:6080:6080"
+    volumes:
+      - ./data/browser-profile:/profile
+    shm_size: 1g
+    networks:
+      browser_net:
+        ipv4_address: 172.30.0.10
+    mem_limit: 2g
+    cpus: 1.5
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: agents-n8n
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      TZ: ${TZ}
+      GENERIC_TIMEZONE: ${TZ}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_SECURE_COOKIE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_RUNNERS_ENABLED: "true"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - ./data/n8n:/home/node/.n8n
+    networks:
+      - agents_net
+      - firefly_net
+    mem_limit: 1g
+    cpus: 1.0
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+
+  openhands:
+    image: ghcr.io/all-hands-ai/openhands:latest
+    container_name: agents-openhands
+    restart: unless-stopped
+    environment:
+      LLM_MODEL: openai/deepseek-chat
+      LLM_BASE_URL: https://api.deepseek.com/v1
+      LLM_API_KEY: ${DEEPSEEK_API_KEY}
+      SANDBOX_VOLUMES: ${AGENT_WORKSPACES_PATH:-./data/workspaces}:/workspace:rw
+      RUNTIME: docker
+      SANDBOX_RUNTIME_CONTAINER_IMAGE: ghcr.io/all-hands-ai/runtime:0.59-nikolaik
+      SANDBOX_TIMEOUT: '600'
+      WORKSPACE_BASE: /workspace
+      SANDBOX_USER_ID: "1000"
+      APP_MODE: oss
+      FILE_STORE: local
+      FILE_STORE_PATH: /app/.openhands
+      DOCKER_HOST: unix:///var/run/docker.sock
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:3002:3000"
+    volumes:
+      - ./data/openhands:/app/.openhands
+      - ./data/workspaces:/workspace:rw
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - agents_net
+    mem_limit: 2g
+    cpus: 1.5
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+
+  control-api:
+    build:
+      context: .
+      dockerfile: services/control_api/Dockerfile
+    image: agents-control-api:latest
+    container_name: agents-control-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      CONTROL_DATA: /data/control
+      CONTROL_PORT: "8766"
+    volumes:
+      - ./data:/data
+    expose:
+      - "8766"
+    ports:
+      - "0.0.0.0:8766:8766"
+    networks:
+      - agents_net
+    mem_limit: 128m
+    cpus: 0.3
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  cyber-worker:
+    build:
+      context: .
+      dockerfile: images/cyber/Dockerfile
+    image: agents-cyber:latest
+    container_name: agents-cyber-worker
+    init: true
+    profiles: ["cyber"]
+    environment:
+      CYBER_DATA: /data/cyber
+      CYBER_TIMEOUT: "120"
+    volumes:
+      - ./data:/data
+    networks:
+      - cyber_link
+      - cyber_net
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /home/student:size=512m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "1000:1000"
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 512
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  paperclip-db:
+    # Postgres real en vez del embebido de Paperclip: el binario embedded-postgres
+    # que trae `@embedded-postgres/linux-x64` exige libicuuc.so.60, que no existe
+    # en Debian bookworm (base de node:22). Evita ese lío de librerías del todo.
+    image: postgres:16-alpine
+    container_name: paperclip-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: paperclip
+      POSTGRES_PASSWORD: ${PAPERCLIP_DB_PASSWORD}
+      POSTGRES_DB: paperclip
+    volumes:
+      - ./data/paperclip-db:/var/lib/postgresql/data
+    networks:
+      - agents_net
+    mem_limit: 256m
+    cpus: 0.5
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  paperclip:
+    # Control plane del vídeo de NetworkChuck: objetivos/tareas/presupuestos/aprobaciones
+    # sobre Hermes/OpenHands/n8n. Repo: github.com/agencyenterprise/paperclip-ai.
+    # El onboard --yes --run descarga y ejecuta el paquete npm `paperclipai` (ya verificado
+    # como real y open-source antes de dejarlo aquí). En agents_net para ver a
+    # agents-openhands/agents-n8n por nombre de contenedor.
+    image: node:24
+    container_name: paperclip
+    restart: unless-stopped
+    depends_on:
+      - paperclip-db
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./data/paperclip:/data
+      # host Claude Code credentials (required by claude_local adapter)
+      - ${CLAUDE_CONFIG_DIR:-./data/claude}:/home/node/.claude
+      - ${CLAUDE_JSON_PATH:-./data/claude.json}:/home/node/.claude.json
+    environment:
+      PAPERCLIP_HOME: /data
+      DATABASE_URL: postgres://paperclip:${PAPERCLIP_DB_PASSWORD}@paperclip-db:5432/paperclip
+    command:
+      - sh
+      - -lc
+      - |
+        chown -R node:node /data
+        chown -R node:node /home/node/.claude 2>/dev/null || true
+        npm install -g npm@12
+        npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@latest || true
+        npm cache clean --force
+        su node -s /bin/sh -c 'export HOME=/home/node PAPERCLIP_HOME=/data DATABASE_URL=postgres://paperclip:'"${PAPERCLIP_DB_PASSWORD}"'@paperclip-db:5432/paperclip npm_config_cache=/tmp/.npm-cache; npx -y paperclipai onboard --yes --run'
+    networks:
+      - agents_net
+    mem_limit: 1g
+    cpus: 1.0
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  secretary-hermes:
+    # Fase 3: Marcus corriendo sobre Hermes en vez del core Python (agentcore).
+    # Volumen con NOMBRE (no bind mount): Docker copia el contenido ya instalado
+    # en /home/hermes/.hermes dentro de la imagen al volumen la primera vez que
+    # se crea vacío -- un bind mount a un host dir vacío NO hace eso y rompe el
+    # binario (lección del bot de pruebas).
+    image: agents-hermes:latest
+    container_name: secretary-hermes
+    ports:
+      - "127.0.0.1:8642:8642"
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN_SECRETARY}
+    volumes:
+      - hermes_secretary_data:/home/hermes/.hermes
+      - ./data/ssh:/secrets:ro
+    networks:
+      - agents_net
+      - browser_net
+    mem_limit: 1g
+    cpus: 1.0
+    command:
+      - sh
+      - -lc
+      - |
+        hermes config set model.provider custom
+        hermes config set model.base_url https://api.deepseek.com/v1
+        hermes config set model.default deepseek-chat
+        hermes config set model.api_key "$DEEPSEEK_API_KEY"
+        hermes config set agent.api_max_retries 2
+        hermes config set terminal.backend ssh
+        grep -q '^BROWSER_CDP_URL=' /home/hermes/.hermes/.env || echo "BROWSER_CDP_URL=http://172.30.0.10:9222" >> /home/hermes/.hermes/.env
+        grep -q '^TELEGRAM_BOT_TOKEN=' /home/hermes/.hermes/.env || echo "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN_SECRETARY" >> /home/hermes/.hermes/.env
+        grep -q '^TELEGRAM_ALLOWED_USERS=' /home/hermes/.hermes/.env || echo "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USER_IDS" >> /home/hermes/.hermes/.env
+        grep -q '^TERMINAL_SSH_HOST=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_HOST=${HOST_SSH_HOST:-192.168.1.100}" >> /home/hermes/.hermes/.env
+        grep -q '^TERMINAL_SSH_USER=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_USER=${HOST_SSH_USER:-agent}" >> /home/hermes/.hermes/.env
+        grep -q '^TERMINAL_SSH_KEY=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_KEY=/secrets/host_key" >> /home/hermes/.hermes/.env
+        mkdir -p /home/hermes/.ssh && cp /secrets/known_hosts /home/hermes/.ssh/known_hosts 2>/dev/null; chmod 600 /home/hermes/.ssh/known_hosts 2>/dev/null
+        grep -q '^API_SERVER_ENABLED=' /home/hermes/.hermes/.env || echo "API_SERVER_ENABLED=true" >> /home/hermes/.hermes/.env
+        grep -q '^API_SERVER_KEY=' /home/hermes/.hermes/.env || echo "API_SERVER_KEY=$HERMES_API_SERVER_KEY" >> /home/hermes/.hermes/.env
+        grep -q '^API_SERVER_HOST=' /home/hermes/.hermes/.env || echo "API_SERVER_HOST=0.0.0.0" >> /home/hermes/.hermes/.env
+        exec hermes gateway run --replace --accept-hooks
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  finance-hermes:
+    # Fase 4: Don Finanzas sobre Hermes. Sin Firefly todavia (falta el token de
+    # acceso personal) -- transporte (Telegram+DeepSeek+persona) primero, igual
+    # que se hizo con Marcus; herramientas de Firefly se añaden en cuanto haya token.
+    image: agents-hermes:latest
+    container_name: finance-hermes
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN_FINANCE}
+    volumes:
+      - hermes_finance_data:/home/hermes/.hermes
+      - ./data/ssh:/secrets:ro
+    networks:
+      - agents_net
+    mem_limit: 1g
+    cpus: 1.0
+    command:
+      - sh
+      - -lc
+      - |
+        hermes config set model.provider custom
+        hermes config set model.base_url https://api.deepseek.com/v1
+        hermes config set model.default deepseek-chat
+        hermes config set model.api_key "$DEEPSEEK_API_KEY"
+        hermes config set agent.api_max_retries 2
+        hermes config set terminal.backend ssh
+        grep -q '^TELEGRAM_BOT_TOKEN=' /home/hermes/.hermes/.env || echo "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN_FINANCE" >> /home/hermes/.hermes/.env
+        grep -q '^TELEGRAM_ALLOWED_USERS=' /home/hermes/.hermes/.env || echo "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USER_IDS" >> /home/hermes/.hermes/.env
+        grep -q '^TERMINAL_SSH_HOST=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_HOST=${HOST_SSH_HOST:-192.168.1.100}" >> /home/hermes/.hermes/.env
+        grep -q '^TERMINAL_SSH_USER=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_USER=${HOST_SSH_USER:-agent}" >> /home/hermes/.hermes/.env
+        grep -q '^TERMINAL_SSH_KEY=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_KEY=/secrets/host_key" >> /home/hermes/.hermes/.env
+        mkdir -p /home/hermes/.ssh && cp /secrets/known_hosts /home/hermes/.ssh/known_hosts 2>/dev/null; chmod 600 /home/hermes/.ssh/known_hosts 2>/dev/null
+        grep -q '^API_SERVER_ENABLED=' /home/hermes/.hermes/.env || echo "API_SERVER_ENABLED=true" >> /home/hermes/.hermes/.env
+        grep -q '^API_SERVER_KEY=' /home/hermes/.hermes/.env || echo "API_SERVER_KEY=$HERMES_API_SERVER_KEY_FINANCE" >> /home/hermes/.hermes/.env
+        grep -q '^API_SERVER_HOST=' /home/hermes/.hermes/.env || echo "API_SERVER_HOST=0.0.0.0" >> /home/hermes/.hermes/.env
+        exec hermes gateway run --replace --accept-hooks
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  sysadmin-hermes:
+    # Fase 4: Kaiman (sysadmin) sobre Hermes. SSH real es literalmente su trabajo,
+    # asi que aqui SI es una mejora clara desde el primer dia (antes dependia del
+    # catalogo de servicios casero; ahora ejecuta de verdad en el host).
+    image: agents-hermes:latest
+    container_name: sysadmin-hermes
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN_SYSADMIN}
+    volumes:
+      - hermes_sysadmin_data:/home/hermes/.hermes
+      - ./data/ssh:/secrets:ro
+    networks:
+      - agents_net
+    mem_limit: 1g
+    cpus: 1.0
+    command:
+      - sh
+      - -lc
+      - |
+        hermes config set model.provider custom
+        hermes config set model.base_url https://api.deepseek.com/v1
+        hermes config set model.default deepseek-chat
+        hermes config set model.api_key "$DEEPSEEK_API_KEY"
+        hermes config set agent.api_max_retries 2
+        hermes config set terminal.backend ssh
+        grep -q '^TELEGRAM_BOT_TOKEN=' /home/hermes/.hermes/.env || echo "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN_SYSADMIN" >> /home/hermes/.hermes/.env
+        grep -q '^TELEGRAM_ALLOWED_USERS=' /home/hermes/.hermes/.env || echo "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USER_IDS" >> /home/hermes/.hermes/.env
+        grep -q '^TERMINAL_SSH_HOST=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_HOST=${HOST_SSH_HOST:-192.168.1.100}" >> /home/hermes/.hermes/.env
+        grep -q '^TERMINAL_SSH_USER=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_USER=${HOST_SSH_USER:-agent}" >> /home/hermes/.hermes/.env
+        grep -q '^TERMINAL_SSH_KEY=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_KEY=/secrets/host_key" >> /home/hermes/.hermes/.env
+        mkdir -p /home/hermes/.ssh && cp /secrets/known_hosts /home/hermes/.ssh/known_hosts 2>/dev/null; chmod 600 /home/hermes/.ssh/known_hosts 2>/dev/null
+        grep -q '^API_SERVER_ENABLED=' /home/hermes/.hermes/.env || echo "API_SERVER_ENABLED=true" >> /home/hermes/.hermes/.env
+        grep -q '^API_SERVER_KEY=' /home/hermes/.hermes/.env || echo "API_SERVER_KEY=$HERMES_API_SERVER_KEY_SYSADMIN" >> /home/hermes/.hermes/.env
+        grep -q '^API_SERVER_HOST=' /home/hermes/.hermes/.env || echo "API_SERVER_HOST=0.0.0.0" >> /home/hermes/.hermes/.env
+        exec hermes gateway run --replace --accept-hooks
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  agents-neo4j:
+    image: neo4j:5.26.0
+    container_name: agents-neo4j
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/${AGENTS_NEO4J_PASSWORD}
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 1G
+      NEO4J_server_memory_pagecache_size: 512m
+    volumes:
+      - agents_neo4j_data:/data
+      - agents_neo4j_logs:/logs
+    networks:
+      - agents_net
+    mem_limit: 1536m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "wget", "-O", "/dev/null", "http://localhost:7474"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  agents-graphiti-mcp:
+    build:
+      context: ./graphiti-mcp
+      dockerfile: docker/Dockerfile.standalone
+      args:
+        GRAPHITI_CORE_VERSION: "0.31.1"
+    container_name: agents-graphiti-mcp
+    restart: unless-stopped
+    depends_on:
+      agents-neo4j:
+        condition: service_healthy
+    environment:
+      NEO4J_URI: bolt://agents-neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${AGENTS_NEO4J_PASSWORD}
+      OPENAI_API_KEY: ${DEEPSEEK_API_KEY}
+      OPENAI_API_URL: https://api.deepseek.com/v1
+      MODEL_NAME: deepseek-chat
+      GOOGLE_API_KEY: ${GEMINI_API_KEY}
+      GRAPHITI_GROUP_ID: agents
+      SEMAPHORE_LIMIT: 3
+      CONFIG_PATH: /app/mcp/config/config.yaml
+    volumes:
+      - ./graphiti-mcp/config/config-agents.yaml:/app/mcp/config/config.yaml:ro
+    networks:
+      - agents_net
+    mem_limit: 768m
+    cpus: 1.0
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+  agents-graphiti-proxy:
+    build:
+      context: ./graphiti-mcp
+      dockerfile: docker/Dockerfile.proxy
+    container_name: agents-graphiti-proxy
+    restart: unless-stopped
+    depends_on:
+      agents-neo4j:
+        condition: service_healthy
+    environment:
+      NEO4J_URI: bolt://agents-neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${AGENTS_NEO4J_PASSWORD}
+      OPENAI_API_KEY: ${DEEPSEEK_API_KEY}
+      OPENAI_API_URL: https://api.deepseek.com/v1
+      MODEL_NAME: deepseek-chat
+      GOOGLE_API_KEY: ${GEMINI_API_KEY}
+      GRAPHITI_GROUP_ID: agents
+      PROXY_TOKEN: ${AGENTS_PROXY_TOKEN}
+    ports:
+      - "${GRAPHITI_PROXY_BIND:-127.0.0.1}:8790:8080"
+      # - "100.x.x.x:8790:8080"  # Optional Tailscale bind
+    # El HEALTHCHECK heredado de la imagen apunta a :8000 y uvicorn sirve en :8080,
+    # asi que el contenedor salia 'unhealthy' para siempre aunque respondiera 200.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - agents_net
+    mem_limit: 512m
+    cpus: 0.5
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+
+volumes:
+  hermes_secretary_data:
+  hermes_finance_data:
+  hermes_sysadmin_data:
+  agents_neo4j_data:
+  agents_neo4j_logs:
+  firefly_importer_jobs:
+  firefly_importer_logs:
+
+networks:
+  agents_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.3.0/24
+  docker_app_network:
+    external: true
+  firefly_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.4.0/24
+  browser_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  cyber_link:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.2.0/24
+  cyber_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.1.0/24

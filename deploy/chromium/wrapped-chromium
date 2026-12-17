@@ -1,0 +1,25 @@
+#!/bin/bash
+
+BIN=/usr/bin/chromium
+
+if ! pgrep chromium > /dev/null; then
+  rm -f "$HOME/.config/chromium/Singleton"*
+fi
+
+if [ "${PIXELFLUX_WAYLAND,,}" == "true" ]; then
+  WAYLAND="--ozone-platform=wayland"
+fi
+
+if [ "${PELORUS,,}" == "true" ]; then
+  ACCESSIBILITY="--force-renderer-accessibility"
+fi
+
+${BIN} \
+  --no-sandbox \
+  --password-store=basic \
+  --simulate-outdated-no-au='Tue, 31 Dec 2099 23:59:59 GMT' \
+  --start-maximized \
+  --test-type \
+  ${WAYLAND} \
+  ${ACCESSIBILITY} \
+   "$@" >> /config/chromium.log 2>&1

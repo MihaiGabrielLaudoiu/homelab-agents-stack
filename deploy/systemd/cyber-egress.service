@@ -1,0 +1,12 @@
+[Unit]
+Description=Isolate browser and cyber Docker networks from the LAN
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/homelab-agents/deploy/iptables/cyber-egress.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

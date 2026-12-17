@@ -1,0 +1,12 @@
+[Unit]
+Description=Marcus heartbeat (proactive server report)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=agent
+WorkingDirectory=/opt/homelab-agents
+ExecStart=/usr/bin/docker compose --profile jobs run --rm --no-deps heartbeat
+TimeoutStartSec=5min
+Nice=15

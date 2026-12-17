@@ -1,0 +1,11 @@
+[Unit]
+Description=Marcus heartbeat twice a day
+
+[Timer]
+OnCalendar=*-*-* 09:17:00
+OnCalendar=*-*-* 20:43:00
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

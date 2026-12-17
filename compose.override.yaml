@@ -1,0 +1,22 @@
+services:
+  secretary:
+    volumes:
+      - ${KOMGA_BOOKS_DIR:-./data/books}:/books:rw
+      - ${QBIT_DOWNLOADS_DIR:-./data/downloads}:/downloads:rw
+      - ${PROWLARR_CONFIG_DIR:-./data/prowlarr}:/prowlarr-config:ro
+    networks:
+      - agents_net
+      - docker_app_network
+
+  hermes-shim:
+    # Comparte el netns de paperclip: asi el adaptador hermes_gateway ve http://127.0.0.1:965x
+    # (loopback, sin escape hatch inseguro) y /api/health + /api/v1/* se reescriben a /v1/*.
+    image: python:3-alpine
+    container_name: hermes-shim
+    restart: unless-stopped
+    network_mode: "service:paperclip"
+    depends_on:
+      - paperclip
+    volumes:
+      - ${HERMES_API_SHIM_PATH:-./scripts/hermes_api_shim.py}:/app/shim.py:ro
+    command: ["python", "-u", "/app/shim.py"]

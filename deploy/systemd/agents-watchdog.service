@@ -1,0 +1,13 @@
+[Unit]
+Description=Agents watchdog (deterministic checks, LLM only on failure)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=agent
+WorkingDirectory=/opt/homelab-agents
+ExecStart=/usr/bin/docker compose --profile jobs run --rm --no-deps watchdog
+TimeoutStartSec=10min
+Nice=10

@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly security and health audit for homelab server
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=agent
+ExecStart=/opt/homelab-agents/deploy/audit/self-audit.sh
+StandardOutput=journal
