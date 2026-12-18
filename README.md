@@ -336,7 +336,7 @@ See [LICENSE](LICENSE) for full text. Individual upstream projects retain their 
 
 ## 👤 Contact
 
-Mihai Gabriel Laudoiu — mihai@laudoiu.com
+Mihai Gabriel Laudoiu — github.com/MihaiGabrielLaudoiu
 
 ---
 
