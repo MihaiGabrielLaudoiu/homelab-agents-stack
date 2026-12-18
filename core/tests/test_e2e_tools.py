@@ -615,7 +615,7 @@ def cyber_run(task: str, timeout: float = 100) -> dict:
 def test_e_cyber_network_isolation():
     data = cyber_run(
         "echo whoami=$(id -u); touch /probe && echo root=writable || echo root=readonly; "
-        "echo lan=$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://172.30.3.6:8080/ || echo fail); "
+        "echo lan=$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://192.0.2.18:8080/ || echo fail); "
         "echo internet=$(curl -s -m 10 -o /dev/null -w '%{http_code}' https://example.com || echo fail)")
     out = data.get("stdout", "")
     print("cyber:", data)

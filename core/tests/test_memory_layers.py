@@ -31,9 +31,9 @@ class TestPermanentFacts:
         assert "respuestas breves" not in facts.load(memdir)
 
     def test_render_for_prompt(self, memdir):
-        facts.remember("Infraestructura", "Servidor en 192.168.1.100", root=memdir)
+        facts.remember("Infraestructura", "Servidor en 192.0.2.10", root=memdir)
         block = facts.render_for_prompt(memdir)
-        assert "Hechos permanentes" in block and "192.168.1.100" in block
+        assert "Hechos permanentes" in block and "192.0.2.10" in block
 
     def test_render_empty_when_no_facts(self, memdir):
         assert facts.render_for_prompt(memdir) == ""

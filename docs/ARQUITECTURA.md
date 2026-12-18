@@ -1,6 +1,6 @@
 # Arquitectura del stack de agentes — Homelab
 
-> Repo local: `/opt/homelab-agents/` · Servidor: `192.168.1.100` (ejemplo LAN) · Actualizado: 2026-10-20
+> Repo local: `/opt/homelab-agents/` · Servidor: `192.0.2.10` (ejemplo LAN) · Actualizado: 2026-10-20
 > Este documento describe cómo está montado todo: servicios, redes, código, herramientas y flujos.
 
 ---
@@ -53,11 +53,11 @@ otros proveedores gratuitos) y comparten un lenguaje común: herramientas regist
 | `cyber-worker` | `agents-cyber-worker` | `agents-cyber:latest` | `cyber` | — | Ejecuta comandos aislados |
 
 **Redes** (subredes fijas para poder aplicar firewall):
-- `agents_net` — 172.30.3.0/24 — donde viven los bots.
-- `browser_net` — 172.30.0.0/24 — navegador. **Bloqueado hacia la LAN** por iptables.
-- `cyber_net` — 172.30.1.0/24 — worker de ciberseguridad. **Bloqueado hacia la LAN.**
-- `cyber_link` — 172.30.2.0/24 — interna, sin salida.
-- `firefly_net` — 172.30.4.0/24 — Firefly y su base.
+- `agents_net` — 192.0.2.13/24 — donde viven los bots.
+- `browser_net` — 192.0.2.15/24 — navegador. **Bloqueado hacia la LAN** por iptables.
+- `cyber_net` — 192.0.2.17/24 — worker de ciberseguridad. **Bloqueado hacia la LAN.**
+- `cyber_link` — 192.0.2.16/24 — interna, sin salida.
+- `firefly_net` — 192.0.2.14/24 — Firefly y su base.
 - `docker_app_network` — red externa compartida con el resto del servidor (Prowlarr, qBittorrent, socket-proxy).
 
 ---
@@ -232,7 +232,7 @@ Hay **dos navegadores** a propósito:
 
 El flujo previsto: entras por `:8445`, inicias sesión en Gemini **una vez**, y el bot de sysadmin
 usa esa misma sesión con `browser_open` / `browser_snapshot` (árbol de accesibilidad, barato en tokens).
-Chrome rechaza CDP con nombre de host, por eso se conecta por IP fija `172.30.0.10`.
+Chrome rechaza CDP con nombre de host, por eso se conecta por IP fija `192.0.2.11`.
 
 ---
 

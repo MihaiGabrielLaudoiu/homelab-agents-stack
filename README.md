@@ -153,7 +153,6 @@ homelab-agents-stack/
 │   └── systemd/                 # Watchdog, heartbeat, audit, firewall units
 ├── images/cyber/                # Hardened cyber-worker Dockerfile
 └── docs/
-    ├── architecture.png         # High-level stack visual (398KB)
     └── ARQUITECTURA.md          # Detailed technical notes (ES)
     └── screenshots/
         └── homelab-agents-dashboard.png  # Graphiti MCP health endpoint
@@ -308,7 +307,6 @@ docker exec firefly-db mariadb-dump -u root -p firefly > firefly_backup.sql
 ## 📚 Documentation
 
 - [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — Detailed technical architecture (Spanish)
-- [`docs/architecture.png`](docs/architecture.png) — High-level visual diagram
 - [`core/agentcore/`](core/agentcore/) — Shared Python library docs
 - `.env.example` — Complete environment variable reference
 
@@ -344,7 +342,7 @@ Mihai Gabriel Laudoiu — mihai@laudoiu.com
 
 ## 📅 Origin
 
-- **Server:** 192.168.0.250 (home lab Ubuntu 24.04)
+- **Server:** 192.0.2.12 (home lab Ubuntu 24.04)
 - **Started:** November 2026
 - **Network:** Custom bridge `agents_agents_net` + Tailscale mesh
 - **Status:** Running in production (15+ containers)

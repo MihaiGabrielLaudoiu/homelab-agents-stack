@@ -254,7 +254,7 @@ services:
     shm_size: 1g
     networks:
       browser_net:
-        ipv4_address: 172.30.0.10
+        ipv4_address: 192.0.2.11
     mem_limit: 2g
     cpus: 1.5
     labels:
@@ -466,10 +466,10 @@ services:
         hermes config set model.api_key "$DEEPSEEK_API_KEY"
         hermes config set agent.api_max_retries 2
         hermes config set terminal.backend ssh
-        grep -q '^BROWSER_CDP_URL=' /home/hermes/.hermes/.env || echo "BROWSER_CDP_URL=http://172.30.0.10:9222" >> /home/hermes/.hermes/.env
+        grep -q '^BROWSER_CDP_URL=' /home/hermes/.hermes/.env || echo "BROWSER_CDP_URL=http://192.0.2.11:9222" >> /home/hermes/.hermes/.env
         grep -q '^TELEGRAM_BOT_TOKEN=' /home/hermes/.hermes/.env || echo "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN_SECRETARY" >> /home/hermes/.hermes/.env
         grep -q '^TELEGRAM_ALLOWED_USERS=' /home/hermes/.hermes/.env || echo "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USER_IDS" >> /home/hermes/.hermes/.env
-        grep -q '^TERMINAL_SSH_HOST=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_HOST=${HOST_SSH_HOST:-192.168.1.100}" >> /home/hermes/.hermes/.env
+        grep -q '^TERMINAL_SSH_HOST=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_HOST=${HOST_SSH_HOST:-192.0.2.10}" >> /home/hermes/.hermes/.env
         grep -q '^TERMINAL_SSH_USER=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_USER=${HOST_SSH_USER:-agent}" >> /home/hermes/.hermes/.env
         grep -q '^TERMINAL_SSH_KEY=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_KEY=/secrets/host_key" >> /home/hermes/.hermes/.env
         mkdir -p /home/hermes/.ssh && cp /secrets/known_hosts /home/hermes/.ssh/known_hosts 2>/dev/null; chmod 600 /home/hermes/.ssh/known_hosts 2>/dev/null
@@ -510,7 +510,7 @@ services:
         hermes config set terminal.backend ssh
         grep -q '^TELEGRAM_BOT_TOKEN=' /home/hermes/.hermes/.env || echo "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN_FINANCE" >> /home/hermes/.hermes/.env
         grep -q '^TELEGRAM_ALLOWED_USERS=' /home/hermes/.hermes/.env || echo "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USER_IDS" >> /home/hermes/.hermes/.env
-        grep -q '^TERMINAL_SSH_HOST=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_HOST=${HOST_SSH_HOST:-192.168.1.100}" >> /home/hermes/.hermes/.env
+        grep -q '^TERMINAL_SSH_HOST=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_HOST=${HOST_SSH_HOST:-192.0.2.10}" >> /home/hermes/.hermes/.env
         grep -q '^TERMINAL_SSH_USER=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_USER=${HOST_SSH_USER:-agent}" >> /home/hermes/.hermes/.env
         grep -q '^TERMINAL_SSH_KEY=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_KEY=/secrets/host_key" >> /home/hermes/.hermes/.env
         mkdir -p /home/hermes/.ssh && cp /secrets/known_hosts /home/hermes/.ssh/known_hosts 2>/dev/null; chmod 600 /home/hermes/.ssh/known_hosts 2>/dev/null
@@ -551,7 +551,7 @@ services:
         hermes config set terminal.backend ssh
         grep -q '^TELEGRAM_BOT_TOKEN=' /home/hermes/.hermes/.env || echo "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN_SYSADMIN" >> /home/hermes/.hermes/.env
         grep -q '^TELEGRAM_ALLOWED_USERS=' /home/hermes/.hermes/.env || echo "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USER_IDS" >> /home/hermes/.hermes/.env
-        grep -q '^TERMINAL_SSH_HOST=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_HOST=${HOST_SSH_HOST:-192.168.1.100}" >> /home/hermes/.hermes/.env
+        grep -q '^TERMINAL_SSH_HOST=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_HOST=${HOST_SSH_HOST:-192.0.2.10}" >> /home/hermes/.hermes/.env
         grep -q '^TERMINAL_SSH_USER=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_USER=${HOST_SSH_USER:-agent}" >> /home/hermes/.hermes/.env
         grep -q '^TERMINAL_SSH_KEY=' /home/hermes/.hermes/.env || echo "TERMINAL_SSH_KEY=/secrets/host_key" >> /home/hermes/.hermes/.env
         mkdir -p /home/hermes/.ssh && cp /secrets/known_hosts /home/hermes/.ssh/known_hosts 2>/dev/null; chmod 600 /home/hermes/.ssh/known_hosts 2>/dev/null
@@ -669,27 +669,27 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.30.3.0/24
+        - subnet: 192.0.2.13/24
   docker_app_network:
     external: true
   firefly_net:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.30.4.0/24
+        - subnet: 192.0.2.14/24
   browser_net:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.30.0.0/24
+        - subnet: 192.0.2.15/24
   cyber_link:
     driver: bridge
     internal: true
     ipam:
       config:
-        - subnet: 172.30.2.0/24
+        - subnet: 192.0.2.16/24
   cyber_net:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.30.1.0/24
+        - subnet: 192.0.2.17/24

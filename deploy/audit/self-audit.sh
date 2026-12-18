@@ -44,8 +44,8 @@ disk=$(df / | awk 'NR==2 {gsub("%","",$5); print $5}')
 [ "$disk" -gt 85 ] && add "Disco al $disk%"
 
 # 6. Firewall isolation rules still present.
-for net in 172.30.0.0/24 172.30.1.0/24; do
-  iptables -S DOCKER-USER 2>/dev/null | grep -q -- "-s $net -d 192.168.0.0/24 -j DROP" \
+for net in 192.0.2.15/24 192.0.2.17/24; do
+  iptables -S DOCKER-USER 2>/dev/null | grep -q -- "-s $net -d 192.0.2.19/24 -j DROP" \
     || add "Falta regla de aislamiento para $net"
 done
 

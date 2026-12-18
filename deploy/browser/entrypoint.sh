@@ -57,7 +57,7 @@ WS_PID=$!
 # Chromium 155 ignores --remote-debugging-address and always binds the
 # DevTools socket to 127.0.0.1, so expose it on the container network via
 # socat. Chrome derives webSocketDebuggerUrl from the Host header, so clients
-# connecting to 172.30.0.10:9222 receive a ws://172.30.0.10:9222/... URL.
+# connecting to 192.0.2.11:9222 receive a ws://192.0.2.11:9222/... URL.
 CHROME_CDP_PORT=$((CDP_PORT + 1))
 socat TCP-LISTEN:"$CDP_PORT",fork,reuseaddr TCP:127.0.0.1:"$CHROME_CDP_PORT" &
 SOCAT_PID=$!

@@ -51,7 +51,7 @@ class BrowserSession:
     """
 
     def __init__(self, cdp_url: str | None = None, screenshot_dir: str | None = None) -> None:
-        self.cdp_url = cdp_url or os.environ.get("BROWSER_CDP", "http://172.30.0.10:9222")
+        self.cdp_url = cdp_url or os.environ.get("BROWSER_CDP", "http://192.0.2.11:9222")
         self.screenshot_dir = Path(screenshot_dir or os.environ.get("SCREENSHOT_DIR", "/data/screenshots"))
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="browser")
         self._lock = threading.Lock()
